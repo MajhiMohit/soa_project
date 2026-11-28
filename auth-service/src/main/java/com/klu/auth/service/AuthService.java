@@ -1,3 +1,4 @@
+
 package com.klu.auth.service;
 
 import java.util.List;
@@ -22,18 +23,22 @@ public class AuthService {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService) {
+
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
     }
 
+    // USER REGISTRATION
     @Transactional
     public User register(User user) {
+
         if (user == null
                 || user.getUsername() == null
                 || user.getUsername().isBlank()
                 || user.getPassword() == null
                 || user.getPassword().isBlank()) {
+
             throw new IllegalArgumentException(
                     "Username and password are required");
         }
@@ -58,26 +63,20 @@ public class AuthService {
 
         user.setUsername(username);
 
-        // Role handling: support ADMIN or USER (defaults to USER)
-        if (user.getRole() == null || user.getRole().isBlank()) {
-            user.setRole("USER");
-        } else {
-            String requestedRole = user.getRole().trim().toUpperCase();
-            if (requestedRole.equals("ADMIN") || requestedRole.equals("USER")) {
-                user.setRole(requestedRole);
-            } else {
-                user.setRole("USER");
-            }
-        }
+        // Security: Public registration always creates USER accounts.
+        // ADMIN accounts must be created through a trusted administrative process.
+        user.setRole("USER");
 
-        // Store only the encoded password.
+        // Encode password before storing it in the database.
         user.setPassword(passwordEncoder.encode(password));
 
         return userRepository.save(user);
     }
 
+    // FIND USER BY USERNAME
     @Transactional(readOnly = true)
     public User findByUsername(String username) {
+
         if (username == null || username.isBlank()) {
             return null;
         }
@@ -86,14 +85,21 @@ public class AuthService {
                 .orElse(null);
     }
 
+    // GET ALL USERS
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
+
         return userRepository.findAll().stream()
-                .map(u -> new UserResponse(u.getId(), u.getUsername(), u.getRole()))
+                .map(u -> new UserResponse(
+                        u.getId(),
+                        u.getUsername(),
+                        u.getRole()))
                 .toList();
     }
 
+    // GENERATE JWT TOKEN
     public String generateToken(String username) {
+
         User user = findByUsername(username);
 
         if (user == null) {
