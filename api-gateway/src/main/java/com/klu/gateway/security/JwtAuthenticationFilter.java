@@ -40,9 +40,9 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        // Public API documentation and actuator endpoints.
-        if (path.contains("/swagger-ui/")
-                || path.endsWith("/swagger-ui.html")
+        // Public API documentation, root redirect, and actuator endpoints.
+        if (path.equals("/")
+                || path.contains("/swagger-ui")
                 || path.contains("/v3/api-docs")
                 || path.contains("/webjars/")
                 || path.contains("/actuator")) {
