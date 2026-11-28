@@ -1,3 +1,4 @@
+
 package com.klu.subscription.service;
 
 import java.time.LocalDate;
@@ -8,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.klu.subscription.client.AttendanceClient;
 import com.klu.subscription.client.MemberClient;
+import com.klu.subscription.dto.AttendanceResponse;
 import com.klu.subscription.dto.MemberResponse;
 import com.klu.subscription.entity.Subscription;
 import com.klu.subscription.repository.SubscriptionRepository;
@@ -23,6 +25,7 @@ public class SubscriptionService {
             SubscriptionRepository subscriptionRepository,
             MemberClient memberClient,
             AttendanceClient attendanceClient) {
+
         this.subscriptionRepository = subscriptionRepository;
         this.memberClient = memberClient;
         this.attendanceClient = attendanceClient;
@@ -35,10 +38,7 @@ public class SubscriptionService {
 
     @Transactional(readOnly = true)
     public Subscription getSubscriptionById(Long id) {
-        if (id == null || id <= 0) {
-            throw new IllegalArgumentException(
-                    "Valid subscription ID is required");
-        }
+        validateId(id);
         return subscriptionRepository.findById(id).orElse(null);
     }
 
@@ -53,11 +53,14 @@ public class SubscriptionService {
         if (status == null || status.isBlank()) {
             throw new IllegalArgumentException("Status is required");
         }
-        return subscriptionRepository.findByStatus(status.trim().toUpperCase());
+
+        return subscriptionRepository.findByStatus(
+                status.trim().toUpperCase());
     }
 
     @Transactional
     public Subscription createSubscription(Subscription subscription) {
+
         if (subscription == null) {
             throw new IllegalArgumentException(
                     "Subscription details are required");
@@ -66,10 +69,10 @@ public class SubscriptionService {
         validateMemberId(subscription.getMemberId());
         validatePlan(subscription.getPlanType());
 
-        // Verify that the member exists in Member Service via OpenFeign.
         verifyMemberExists(subscription.getMemberId());
 
         LocalDate start = LocalDate.now();
+
         subscription.setStartDate(start);
         subscription.setExpiryDate(
                 start.plusMonths(getPlanMonths(subscription.getPlanType())));
@@ -81,10 +84,9 @@ public class SubscriptionService {
     @Transactional
     public Subscription updateSubscription(
             Long id, Subscription subscription) {
-        if (id == null || id <= 0) {
-            throw new IllegalArgumentException(
-                    "Valid subscription ID is required");
-        }
+
+        validateId(id);
+
         if (subscription == null) {
             throw new IllegalArgumentException(
                     "Subscription details are required");
@@ -103,9 +105,13 @@ public class SubscriptionService {
             existing.setMemberId(subscription.getMemberId());
         }
 
-        if (subscription.getPlanType() != null && !subscription.getPlanType().isBlank()) {
+        if (subscription.getPlanType() != null
+                && !subscription.getPlanType().isBlank()) {
+
             validatePlan(subscription.getPlanType());
-            existing.setPlanType(subscription.getPlanType().trim().toUpperCase());
+
+            existing.setPlanType(
+                    subscription.getPlanType().trim().toUpperCase());
         }
 
         if (subscription.getStartDate() != null) {
@@ -119,14 +125,20 @@ public class SubscriptionService {
         if (existing.getStartDate() != null
                 && existing.getExpiryDate() != null
                 && existing.getExpiryDate().isBefore(existing.getStartDate())) {
+
             throw new IllegalArgumentException(
                     "Expiry date cannot be before start date");
         }
 
-        if (subscription.getStatus() != null && !subscription.getStatus().isBlank()) {
-            String status = subscription.getStatus().trim().toUpperCase();
+        if (subscription.getStatus() != null
+                && !subscription.getStatus().isBlank()) {
 
-            if (!List.of("ACTIVE", "EXPIRED", "CANCELLED").contains(status)) {
+            String status =
+                    subscription.getStatus().trim().toUpperCase();
+
+            if (!List.of("ACTIVE", "EXPIRED", "CANCELLED")
+                    .contains(status)) {
+
                 throw new IllegalArgumentException(
                         "Status must be ACTIVE, EXPIRED or CANCELLED");
             }
@@ -139,10 +151,8 @@ public class SubscriptionService {
 
     @Transactional
     public Subscription renewSubscription(Long id) {
-        if (id == null || id <= 0) {
-            throw new IllegalArgumentException(
-                    "Valid subscription ID is required");
-        }
+
+        validateId(id);
 
         Subscription existing =
                 subscriptionRepository.findById(id).orElse(null);
@@ -154,6 +164,7 @@ public class SubscriptionService {
         validatePlan(existing.getPlanType());
 
         LocalDate today = LocalDate.now();
+
         LocalDate renewalStart =
                 existing.getExpiryDate() != null
                         && existing.getExpiryDate().isAfter(today)
@@ -161,9 +172,11 @@ public class SubscriptionService {
                         : today;
 
         existing.setStartDate(renewalStart);
+
         existing.setExpiryDate(
                 renewalStart.plusMonths(
                         getPlanMonths(existing.getPlanType())));
+
         existing.setStatus("ACTIVE");
 
         return subscriptionRepository.save(existing);
@@ -171,11 +184,12 @@ public class SubscriptionService {
 
     @Transactional
     public void updateExpiredSubscriptions() {
+
         LocalDate today = LocalDate.now();
 
-        // Optimized query: only fetch ACTIVE subscriptions that have expired
         List<Subscription> expiredSubscriptions =
-                subscriptionRepository.findExpiredSubscriptions("ACTIVE", today);
+                subscriptionRepository.findExpiredSubscriptions(
+                        "ACTIVE", today);
 
         for (Subscription subscription : expiredSubscriptions) {
             subscription.setStatus("EXPIRED");
@@ -184,25 +198,37 @@ public class SubscriptionService {
 
     @Transactional
     public void deleteSubscription(Long id) {
-        if (id != null && subscriptionRepository.existsById(id)) {
+
+        validateId(id);
+
+        if (subscriptionRepository.existsById(id)) {
             subscriptionRepository.deleteById(id);
         }
     }
 
+    // Get member details from Member Service
     @Transactional(readOnly = true)
     public MemberResponse getMemberDetails(Long memberId) {
+
         validateMemberId(memberId);
+
         return memberClient.getMemberById(memberId);
     }
 
+    // Get attendance history from Attendance Service
     @Transactional(readOnly = true)
-    public Object getAttendanceMemberDetails(Long memberId) {
+    public List<AttendanceResponse> getAttendanceMemberDetails(
+            Long memberId) {
+
         validateMemberId(memberId);
-        return attendanceClient.getMemberDetails(memberId);
+
+        return attendanceClient.getAttendanceHistory(memberId);
     }
 
     private void verifyMemberExists(Long memberId) {
-        MemberResponse member = memberClient.getMemberById(memberId);
+
+        MemberResponse member =
+                memberClient.getMemberById(memberId);
 
         if (member == null || member.getId() == null) {
             throw new IllegalArgumentException(
@@ -211,9 +237,18 @@ public class SubscriptionService {
     }
 
     private void validateMemberId(Long memberId) {
+
         if (memberId == null || memberId <= 0) {
             throw new IllegalArgumentException(
                     "A valid member ID is required");
+        }
+    }
+
+    private void validateId(Long id) {
+
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException(
+                    "A valid subscription ID is required");
         }
     }
 
@@ -222,6 +257,7 @@ public class SubscriptionService {
     }
 
     private int getPlanMonths(String planType) {
+
         if (planType == null || planType.isBlank()) {
             throw new IllegalArgumentException(
                     "Subscription plan is required");
@@ -231,6 +267,7 @@ public class SubscriptionService {
             case "MONTHLY" -> 1;
             case "QUARTERLY" -> 3;
             case "YEARLY" -> 12;
+
             default -> throw new IllegalArgumentException(
                     "Invalid plan. Use MONTHLY, QUARTERLY or YEARLY");
         };
