@@ -31,25 +31,30 @@ public class SubscriptionService {
         this.attendanceClient = attendanceClient;
     }
 
+    // Get all subscriptions
     @Transactional(readOnly = true)
     public List<Subscription> getAllSubscriptions() {
         return subscriptionRepository.findAll();
     }
 
+    // Get subscription by ID
     @Transactional(readOnly = true)
     public Subscription getSubscriptionById(Long id) {
         validateId(id);
         return subscriptionRepository.findById(id).orElse(null);
     }
 
+    // Get subscriptions by member ID
     @Transactional(readOnly = true)
     public List<Subscription> getSubscriptionsByMemberId(Long memberId) {
         validateMemberId(memberId);
         return subscriptionRepository.findByMemberId(memberId);
     }
 
+    // Get subscriptions by status
     @Transactional(readOnly = true)
     public List<Subscription> getSubscriptionsByStatus(String status) {
+
         if (status == null || status.isBlank()) {
             throw new IllegalArgumentException("Status is required");
         }
@@ -58,6 +63,7 @@ public class SubscriptionService {
                 status.trim().toUpperCase());
     }
 
+    // Create subscription
     @Transactional
     public Subscription createSubscription(Subscription subscription) {
 
@@ -69,18 +75,23 @@ public class SubscriptionService {
         validateMemberId(subscription.getMemberId());
         validatePlan(subscription.getPlanType());
 
+        // Verify member through Member Service Feign Client
         verifyMemberExists(subscription.getMemberId());
 
         LocalDate start = LocalDate.now();
 
         subscription.setStartDate(start);
+
         subscription.setExpiryDate(
-                start.plusMonths(getPlanMonths(subscription.getPlanType())));
+                start.plusMonths(
+                        getPlanMonths(subscription.getPlanType())));
+
         subscription.setStatus("ACTIVE");
 
         return subscriptionRepository.save(subscription);
     }
 
+    // Update subscription
     @Transactional
     public Subscription updateSubscription(
             Long id, Subscription subscription) {
@@ -100,8 +111,11 @@ public class SubscriptionService {
         }
 
         if (subscription.getMemberId() != null) {
+
             validateMemberId(subscription.getMemberId());
+
             verifyMemberExists(subscription.getMemberId());
+
             existing.setMemberId(subscription.getMemberId());
         }
 
@@ -124,7 +138,8 @@ public class SubscriptionService {
 
         if (existing.getStartDate() != null
                 && existing.getExpiryDate() != null
-                && existing.getExpiryDate().isBefore(existing.getStartDate())) {
+                && existing.getExpiryDate().isBefore(
+                        existing.getStartDate())) {
 
             throw new IllegalArgumentException(
                     "Expiry date cannot be before start date");
@@ -149,6 +164,7 @@ public class SubscriptionService {
         return subscriptionRepository.save(existing);
     }
 
+    // Renew subscription
     @Transactional
     public Subscription renewSubscription(Long id) {
 
@@ -182,6 +198,7 @@ public class SubscriptionService {
         return subscriptionRepository.save(existing);
     }
 
+    // Update expired subscriptions
     @Transactional
     public void updateExpiredSubscriptions() {
 
@@ -196,6 +213,7 @@ public class SubscriptionService {
         }
     }
 
+    // Delete subscription
     @Transactional
     public void deleteSubscription(Long id) {
 
@@ -206,7 +224,7 @@ public class SubscriptionService {
         }
     }
 
-    // Get member details from Member Service
+    // MEMBER SERVICE FEIGN INTEGRATION
     @Transactional(readOnly = true)
     public MemberResponse getMemberDetails(Long memberId) {
 
@@ -215,9 +233,9 @@ public class SubscriptionService {
         return memberClient.getMemberById(memberId);
     }
 
-    // Get attendance history from Attendance Service
+    // ATTENDANCE SERVICE FEIGN INTEGRATION
     @Transactional(readOnly = true)
-    public List<AttendanceResponse> getAttendanceMemberDetails(
+    public List<AttendanceResponse> getAttendanceHistory(
             Long memberId) {
 
         validateMemberId(memberId);
@@ -225,47 +243,59 @@ public class SubscriptionService {
         return attendanceClient.getAttendanceHistory(memberId);
     }
 
+    // Verify member exists through Member Service
     private void verifyMemberExists(Long memberId) {
 
         MemberResponse member =
                 memberClient.getMemberById(memberId);
 
         if (member == null || member.getId() == null) {
+
             throw new IllegalArgumentException(
                     "Member does not exist");
         }
     }
 
+    // Validate member ID
     private void validateMemberId(Long memberId) {
 
         if (memberId == null || memberId <= 0) {
+
             throw new IllegalArgumentException(
                     "A valid member ID is required");
         }
     }
 
+    // Validate subscription ID
     private void validateId(Long id) {
 
         if (id == null || id <= 0) {
+
             throw new IllegalArgumentException(
                     "A valid subscription ID is required");
         }
     }
 
+    // Validate subscription plan
     private void validatePlan(String planType) {
         getPlanMonths(planType);
     }
 
+    // Get plan duration
     private int getPlanMonths(String planType) {
 
         if (planType == null || planType.isBlank()) {
+
             throw new IllegalArgumentException(
                     "Subscription plan is required");
         }
 
         return switch (planType.trim().toUpperCase()) {
+
             case "MONTHLY" -> 1;
+
             case "QUARTERLY" -> 3;
+
             case "YEARLY" -> 12;
 
             default -> throw new IllegalArgumentException(

@@ -1,3 +1,4 @@
+
 package com.klu.subscription.controller;
 
 import java.util.List;
@@ -15,19 +16,20 @@ public class SubscriptionController {
 
     private final SubscriptionService subscriptionService;
 
-    public SubscriptionController(
-            SubscriptionService subscriptionService) {
+    public SubscriptionController(SubscriptionService subscriptionService) {
         this.subscriptionService = subscriptionService;
     }
 
     @GetMapping
     public ResponseEntity<List<Subscription>> getAllSubscriptions() {
-        return ResponseEntity.ok(subscriptionService.getAllSubscriptions());
+        return ResponseEntity.ok(
+                subscriptionService.getAllSubscriptions());
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Subscription> getSubscriptionById(
             @PathVariable Long id) {
+
         Subscription subscription =
                 subscriptionService.getSubscriptionById(id);
 
@@ -41,6 +43,7 @@ public class SubscriptionController {
     @GetMapping("/member/{memberId}/all")
     public ResponseEntity<List<Subscription>> getSubscriptionsByMemberId(
             @PathVariable Long memberId) {
+
         return ResponseEntity.ok(
                 subscriptionService.getSubscriptionsByMemberId(memberId));
     }
@@ -48,6 +51,7 @@ public class SubscriptionController {
     @GetMapping("/status/{status}")
     public ResponseEntity<List<Subscription>> getSubscriptionsByStatus(
             @PathVariable String status) {
+
         return ResponseEntity.ok(
                 subscriptionService.getSubscriptionsByStatus(status));
     }
@@ -55,8 +59,10 @@ public class SubscriptionController {
     @PostMapping
     public ResponseEntity<Subscription> createSubscription(
             @RequestBody Subscription subscription) {
+
         Subscription created =
                 subscriptionService.createSubscription(subscription);
+
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -64,6 +70,7 @@ public class SubscriptionController {
     public ResponseEntity<Subscription> updateSubscription(
             @PathVariable Long id,
             @RequestBody Subscription subscription) {
+
         Subscription updated =
                 subscriptionService.updateSubscription(id, subscription);
 
@@ -75,7 +82,9 @@ public class SubscriptionController {
     }
 
     @PutMapping("/{id}/renew")
-    public ResponseEntity<Subscription> renewSubscription(@PathVariable Long id) {
+    public ResponseEntity<Subscription> renewSubscription(
+            @PathVariable Long id) {
+
         Subscription renewed =
                 subscriptionService.renewSubscription(id);
 
@@ -87,26 +96,33 @@ public class SubscriptionController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteSubscription(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteSubscription(
+            @PathVariable Long id) {
+
         if (subscriptionService.getSubscriptionById(id) == null) {
             return ResponseEntity.notFound().build();
         }
 
         subscriptionService.deleteSubscription(id);
+
         return ResponseEntity.noContent().build();
     }
 
+    // Member Service Feign integration
     @GetMapping("/member/{memberId}")
     public ResponseEntity<?> getMemberDetails(
             @PathVariable Long memberId) {
+
         return ResponseEntity.ok(
                 subscriptionService.getMemberDetails(memberId));
     }
 
+    // Attendance Service Feign integration
     @GetMapping("/attendance/member/{memberId}")
-    public ResponseEntity<?> getAttendanceMemberDetails(
+    public ResponseEntity<?> getAttendanceHistory(
             @PathVariable Long memberId) {
+
         return ResponseEntity.ok(
-                subscriptionService.getAttendanceMemberDetails(memberId));
+                subscriptionService.getAttendanceHistory(memberId));
     }
 }
