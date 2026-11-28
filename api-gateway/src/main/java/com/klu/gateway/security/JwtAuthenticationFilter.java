@@ -4,6 +4,7 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -29,15 +30,22 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             ServerWebExchange exchange,
             GatewayFilterChain chain) {
 
-        String path = exchange.getRequest()
-                .getURI()
-                .getPath();
+        String path = exchange.getRequest().getURI().getPath();
+        HttpMethod method = exchange.getRequest().getMethod();
 
-        if (path.equals("/auth-service/auth/login")
-                || path.equals("/auth-service/auth/register")
-                || path.contains("/swagger-ui")
-                || path.contains("/v3/api-docs")) {
+        // Public login and registration endpoints.
+        if (HttpMethod.POST.equals(method)
+                && (path.equals("/auth-service/auth/login")
+                || path.equals("/auth-service/auth/register"))) {
+            return chain.filter(exchange);
+        }
 
+        // Public API documentation and actuator endpoints.
+        if (path.contains("/swagger-ui/")
+                || path.endsWith("/swagger-ui.html")
+                || path.contains("/v3/api-docs")
+                || path.contains("/webjars/")
+                || path.contains("/actuator")) {
             return chain.filter(exchange);
         }
 
@@ -47,44 +55,44 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
         if (authHeader == null
                 || !authHeader.startsWith("Bearer ")) {
-
-            exchange.getResponse()
-                    .setStatusCode(HttpStatus.UNAUTHORIZED);
-
-            return exchange.getResponse().setComplete();
+            return reject(exchange, HttpStatus.UNAUTHORIZED);
         }
 
-        String token = authHeader.substring(7);
+        String token = authHeader.substring(7).trim();
+
+        if (token.isEmpty()) {
+            return reject(exchange, HttpStatus.UNAUTHORIZED);
+        }
 
         try {
-
-            jwtService.extractUsername(token);
-
+            String username = jwtService.extractUsername(token);
             String role = jwtService.extractRole(token);
 
-            String method = exchange.getRequest()
-                    .getMethod()
-                    .name();
+            if (username == null || username.isBlank()
+                    || role == null || role.isBlank()) {
+                return reject(exchange, HttpStatus.UNAUTHORIZED);
+            }
 
-            if ((method.equals("POST")
-                    || method.equals("PUT")
-                    || method.equals("DELETE"))
-                    && !role.equals("ADMIN")) {
-
-                exchange.getResponse()
-                        .setStatusCode(HttpStatus.FORBIDDEN);
-
-                return exchange.getResponse().setComplete();
+            // Role-Based Access Control (RBAC):
+            // Any /admin/ path requires ADMIN role
+            if (path.contains("/admin/")) {
+                if (!"ADMIN".equalsIgnoreCase(role) && !"ROLE_ADMIN".equalsIgnoreCase(role)) {
+                    return reject(exchange, HttpStatus.FORBIDDEN);
+                }
             }
 
         } catch (Exception e) {
-
-            exchange.getResponse()
-                    .setStatusCode(HttpStatus.UNAUTHORIZED);
-
-            return exchange.getResponse().setComplete();
+            return reject(exchange, HttpStatus.UNAUTHORIZED);
         }
 
         return chain.filter(exchange);
+    }
+
+    private Mono<Void> reject(
+            ServerWebExchange exchange,
+            HttpStatus status) {
+
+        exchange.getResponse().setStatusCode(status);
+        return exchange.getResponse().setComplete();
     }
 }

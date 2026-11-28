@@ -1,8 +1,13 @@
 package com.klu.auth.controller;
 
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+
+import io.swagger.v3.oas.annotations.Parameter;
 
 import com.klu.auth.dto.UserResponse;
 import com.klu.auth.entity.User;
@@ -18,46 +23,96 @@ public class AuthController {
     public AuthController(
             AuthService authService,
             PasswordEncoder passwordEncoder) {
-
         this.authService = authService;
         this.passwordEncoder = passwordEncoder;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<User> register(@RequestBody User user) {
-        return ResponseEntity.ok(authService.register(user));
+    public ResponseEntity<?> register(@RequestBody User user) {
+        if (user == null
+                || user.getUsername() == null
+                || user.getUsername().isBlank()
+                || user.getPassword() == null
+                || user.getPassword().isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body("Username and password are required");
+        }
+
+        try {
+            User savedUser = authService.register(user);
+
+            UserResponse response = new UserResponse(
+                    savedUser.getId(),
+                    savedUser.getUsername(),
+                    savedUser.getRole());
+
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(response);
+
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody User user) {
-
-        User existingUser =
-                authService.findByUsername(user.getUsername());
-
-        if (existingUser == null) {
-            return ResponseEntity
-                    .status(401)
-                    .body("Invalid username or password");
+        if (user == null
+                || user.getUsername() == null
+                || user.getUsername().isBlank()
+                || user.getPassword() == null
+                || user.getPassword().isBlank()) {
+            return ResponseEntity.badRequest()
+                    .body("Username and password are required");
         }
 
-        if (!passwordEncoder.matches(
-                user.getPassword(),
-                existingUser.getPassword())) {
+        User existingUser =
+                authService.findByUsername(user.getUsername().trim());
 
-            return ResponseEntity
-                    .status(401)
+        if (existingUser == null
+                || !passwordEncoder.matches(
+                        user.getPassword(),
+                        existingUser.getPassword())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body("Invalid username or password");
         }
 
         String token =
-                authService.generateToken(user.getUsername());
+                authService.generateToken(existingUser.getUsername());
 
-        return ResponseEntity.ok(token);
+        return ResponseEntity.ok(Map.of("token", token));
     }
 
+    // Role-Based Authorization: ADMIN role required
+    @GetMapping("/admin/users")
+    public ResponseEntity<?> getAllUsers(
+            @Parameter(hidden = true)
+            org.springframework.security.core.Authentication authentication) {
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication.getAuthorities().stream()
+                        .noneMatch(a -> a.getAuthority().equals("ROLE_ADMIN")
+                                || a.getAuthority().equals("ADMIN"))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Forbidden", "message", "Access denied: ADMIN role required"));
+        }
+
+        return ResponseEntity.ok(authService.getAllUsers());
+    }
+
+    // Profile access is restricted to the authenticated user.
     @GetMapping("/user/{username}")
-    public ResponseEntity<UserResponse> getUser(
-            @PathVariable String username) {
+    public ResponseEntity<?> getUser(
+            @PathVariable String username,
+            @Parameter(hidden = true)
+            org.springframework.security.core.Authentication authentication) {
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !authentication.getName().equals(username)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body("You can only access your own profile");
+        }
 
         User user = authService.findByUsername(username);
 
@@ -68,8 +123,7 @@ public class AuthController {
         UserResponse response = new UserResponse(
                 user.getId(),
                 user.getUsername(),
-                user.getRole()
-        );
+                user.getRole());
 
         return ResponseEntity.ok(response);
     }

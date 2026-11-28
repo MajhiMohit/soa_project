@@ -31,7 +31,6 @@ class MemberServiceApplicationTests {
 
     @Test
     void testGetAllMembers() {
-
         Member member1 = new Member();
         member1.setId(1L);
         member1.setName("Mohit");
@@ -57,7 +56,6 @@ class MemberServiceApplicationTests {
 
     @Test
     void testGetMemberById() {
-
         Member member = new Member();
         member.setId(1L);
         member.setName("Mohit");
@@ -77,8 +75,38 @@ class MemberServiceApplicationTests {
     }
 
     @Test
-    void testCreateMember() {
+    void testGetMemberByEmail() {
+        Member member = new Member();
+        member.setId(1L);
+        member.setName("Mohit");
+        member.setEmail("mohit@gmail.com");
+        member.setPhone("9876543210");
 
+        when(memberRepository.findByEmail("mohit@gmail.com"))
+                .thenReturn(Optional.of(member));
+
+        Member result = memberService.getMemberByEmail("mohit@gmail.com");
+
+        assertNotNull(result);
+        assertEquals("mohit@gmail.com", result.getEmail());
+        verify(memberRepository, times(1)).findByEmail("mohit@gmail.com");
+    }
+
+    @Test
+    void testGetMembersByType() {
+        Member member = new Member("Mohit", "mohit@gmail.com", "9876543210", "PREMIUM", 25);
+        when(memberRepository.findByMembershipType("PREMIUM"))
+                .thenReturn(List.of(member));
+
+        List<Member> result = memberService.getMembersByType("PREMIUM");
+
+        assertEquals(1, result.size());
+        assertEquals("PREMIUM", result.get(0).getMembershipType());
+        verify(memberRepository, times(1)).findByMembershipType("PREMIUM");
+    }
+
+    @Test
+    void testCreateMember() {
         Member member = new Member();
         member.setName("Ravi");
         member.setEmail("ravi@gmail.com");
@@ -97,7 +125,6 @@ class MemberServiceApplicationTests {
 
     @Test
     void testUpdateMember() {
-
         Member existing = new Member();
         existing.setId(1L);
         existing.setName("Old Name");
@@ -128,7 +155,7 @@ class MemberServiceApplicationTests {
 
     @Test
     void testDeleteMember() {
-
+        when(memberRepository.existsById(1L)).thenReturn(true);
         doNothing().when(memberRepository).deleteById(1L);
 
         memberService.deleteMember(1L);

@@ -1,5 +1,0 @@
-package com.klu.gateway.config;
-
-public class SecurityConfig {
-
-}

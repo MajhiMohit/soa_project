@@ -1,31 +1,52 @@
+
 package com.klu.subscription.entity;
 
+import java.time.LocalDate;
+
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 @Entity
+@Table(name = "subscriptions")
 public class Subscription {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "subscription_id")
     private Long id;
 
+    @Column(name = "member_id", nullable = false)
     private Long memberId;
-    private String plan;
-    private String startDate;
-    private String endDate;
+
+    @Column(name = "plan_type", nullable = false, length = 20)
+    private String planType;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "expiry_date")
+    private LocalDate expiryDate;
+
+    @Column(length = 20)
     private String status;
 
     public Subscription() {
     }
 
-    public Subscription(Long memberId, String plan, String startDate, String endDate, String status) {
+    public Subscription(
+            Long memberId,
+            String planType,
+            LocalDate startDate,
+            LocalDate expiryDate,
+            String status) {
         this.memberId = memberId;
-        this.plan = plan;
+        this.planType = planType;
         this.startDate = startDate;
-        this.endDate = endDate;
+        this.expiryDate = expiryDate;
         this.status = status;
     }
 
@@ -45,28 +66,28 @@ public class Subscription {
         this.memberId = memberId;
     }
 
-    public String getPlan() {
-        return plan;
+    public String getPlanType() {
+        return planType;
     }
 
-    public void setPlan(String plan) {
-        this.plan = plan;
+    public void setPlanType(String planType) {
+        this.planType = planType;
     }
 
-    public String getStartDate() {
+    public LocalDate getStartDate() {
         return startDate;
     }
 
-    public void setStartDate(String startDate) {
+    public void setStartDate(LocalDate startDate) {
         this.startDate = startDate;
     }
 
-    public String getEndDate() {
-        return endDate;
+    public LocalDate getExpiryDate() {
+        return expiryDate;
     }
 
-    public void setEndDate(String endDate) {
-        this.endDate = endDate;
+    public void setExpiryDate(LocalDate expiryDate) {
+        this.expiryDate = expiryDate;
     }
 
     public String getStatus() {

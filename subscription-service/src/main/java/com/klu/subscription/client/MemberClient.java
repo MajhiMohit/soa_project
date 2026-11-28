@@ -11,4 +11,4 @@ public interface MemberClient {
 
     @GetMapping("/members/{id}")
     MemberResponse getMemberById(@PathVariable("id") Long id);
-}
+} 

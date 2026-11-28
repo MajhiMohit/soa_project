@@ -1,3 +1,4 @@
+
 package com.klu.attendance.client;
 
 import org.springframework.cloud.openfeign.FeignClient;
