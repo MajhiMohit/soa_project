@@ -1,3 +1,4 @@
+
 package com.klu.member;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -89,12 +90,21 @@ class MemberServiceApplicationTests {
 
         assertNotNull(result);
         assertEquals("mohit@gmail.com", result.getEmail());
-        verify(memberRepository, times(1)).findByEmail("mohit@gmail.com");
+
+        verify(memberRepository, times(1))
+                .findByEmail("mohit@gmail.com");
     }
 
     @Test
     void testGetMembersByType() {
-        Member member = new Member("Mohit", "mohit@gmail.com", "9876543210", "PREMIUM", 25);
+        Member member = new Member(
+                "Mohit",
+                "mohit@gmail.com",
+                "9876543210",
+                "PREMIUM",
+                25
+        );
+
         when(memberRepository.findByMembershipType("PREMIUM"))
                 .thenReturn(List.of(member));
 
@@ -102,7 +112,9 @@ class MemberServiceApplicationTests {
 
         assertEquals(1, result.size());
         assertEquals("PREMIUM", result.get(0).getMembershipType());
-        verify(memberRepository, times(1)).findByMembershipType("PREMIUM");
+
+        verify(memberRepository, times(1))
+                .findByMembershipType("PREMIUM");
     }
 
     @Test
@@ -112,15 +124,24 @@ class MemberServiceApplicationTests {
         member.setEmail("ravi@gmail.com");
         member.setPhone("9876543212");
 
-        when(memberRepository.save(member))
-                .thenReturn(member);
+        // The service normalizes the member before saving.
+        when(memberRepository.findByEmail("ravi@gmail.com"))
+                .thenReturn(Optional.empty());
+
+        when(memberRepository.save(any(Member.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         Member result = memberService.createMember(member);
 
         assertNotNull(result);
         assertEquals("Ravi", result.getName());
+        assertEquals("ravi@gmail.com", result.getEmail());
 
-        verify(memberRepository, times(1)).save(member);
+        verify(memberRepository, times(1))
+                .findByEmail("ravi@gmail.com");
+
+        verify(memberRepository, times(1))
+                .save(any(Member.class));
     }
 
     @Test
@@ -130,14 +151,21 @@ class MemberServiceApplicationTests {
         existing.setName("Old Name");
         existing.setEmail("old@gmail.com");
         existing.setPhone("9876543210");
+        existing.setMembershipType("PREMIUM");
+        existing.setAge(25);
 
         Member updated = new Member();
         updated.setName("New Name");
         updated.setEmail("new@gmail.com");
         updated.setPhone("9999999999");
+        updated.setMembershipType("PREMIUM");
+        updated.setAge(26);
 
         when(memberRepository.findById(1L))
                 .thenReturn(Optional.of(existing));
+
+        when(memberRepository.findByEmail("new@gmail.com"))
+                .thenReturn(Optional.empty());
 
         when(memberRepository.save(existing))
                 .thenReturn(existing);
